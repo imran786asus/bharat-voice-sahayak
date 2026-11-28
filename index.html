@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bharat Voice Sahayak — Voice-first helper for small shops</title>
+<style>
+  *{box-sizing:border-box} body{font-family:system-ui,Arial,sans-serif;margin:0;background:#faf6ef;color:#222}
+  header{background:#0b6b3a;color:#fff;padding:14px 18px}
+  header h1{margin:0;font-size:22px} header p{margin:4px 0 0;font-size:13px;opacity:.9}
+  nav{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px;background:#fff;border-bottom:1px solid #e3dccb;position:sticky;top:0}
+  nav button{border:1px solid #0b6b3a;background:#fff;color:#0b6b3a;border-radius:20px;padding:7px 14px;cursor:pointer;font-size:14px}
+  nav button.active{background:#0b6b3a;color:#fff}
+  main{max-width:760px;margin:0 auto;padding:16px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+  .card{background:#fff;border:1px solid #e3dccb;border-radius:12px;padding:12px}
+  .card b{font-size:20px;display:block}
+  #mic{display:block;margin:14px auto;width:110px;height:110px;border-radius:50%;border:none;background:#e4572e;color:#fff;font-size:16px;cursor:pointer}
+  #mic.listening{background:#b02a15;animation:pulse 1s infinite}
+  @keyframes pulse{50%{transform:scale(1.06)}}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+  input[type=text]{flex:1;min-width:220px;padding:10px;border:1px solid #bbb;border-radius:8px;font-size:15px}
+  select,button.btn{padding:10px 14px;border-radius:8px;border:1px solid #0b6b3a;background:#0b6b3a;color:#fff;cursor:pointer;font-size:14px}
+  button.ghost{background:#fff;color:#0b6b3a}
+  #preview{background:#fff8e1;border:1px solid #f0d48a;border-radius:12px;padding:14px;display:none}
+  #preview.show{display:block}
+  table{width:100%;border-collapse:collapse;background:#fff}
+  th,td{border-bottom:1px solid #eee;padding:8px;text-align:left;font-size:14px}
+  .hint{font-size:13px;color:#555}
+  .view{display:none}.view.show{display:block}
+  .examples{font-size:13px;background:#fff;border:1px dashed #cbb;border-radius:10px;padding:10px 12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🛒 Bharat Voice Sahayak</h1>
+  <p>Boliye, hisaab ban jayega — speak, and your shop accounts are done. Hindi · Telugu · English/Hinglish</p>
+</header>
+<nav>
+  <button data-view="home" class="active">Home</button>
+  <button data-view="sales">Sales</button>
+  <button data-view="credit">Credit Ledger</button>
+  <button data-view="stock">Stock</button>
+  <button data-view="summary">Day Summary</button>
+</nav>
+<main>
+  <!-- HOME -->
+  <section id="view-home" class="view show">
+    <div class="cards">
+      <div class="card">Cash sales today<b id="t-sales">₹0</b></div>
+      <div class="card">Credit given<b id="t-credit">₹0</b></div>
+      <div class="card">Payments received<b id="t-pay">₹0</b></div>
+      <div class="card">Still to collect<b id="t-out">₹0</b></div>
+    </div>
+    <div class="row">
+      <label>Language:
+        <select id="lang">
+          <option value="en-IN">English / Hinglish</option>
+          <option value="hi-IN">हिन्दी (Hindi)</option>
+          <option value="te-IN">తెలుగు (Telugu)</option>
+        </select>
+      </label>
+    </div>
+    <button id="mic">🎤 Tap &amp;<br>Speak</button>
+    <p class="hint" style="text-align:center" id="mic-status">Works best in Chrome with a microphone. No mic? Use the text box below — it follows the exact same flow.</p>
+    <div class="row">
+      <input type="text" id="textin" placeholder='Text fallback — type like: Ramesh took rice and oil for 420 rupees on credit'>
+      <button class="btn" id="parse-btn">Understand</button>
+    </div>
+    <div class="examples"><b>Say or type one of these:</b>
+      <ul>
+        <li>“Ramesh took rice and oil for 420 rupees on credit”</li>
+        <li>“Sold milk and bread for 95 rupees”</li>
+        <li>“Received 500 rupees from Ramesh”</li>
+        <li>“Add 10 rice to stock”</li>
+      </ul>
+      If the amount is missing, the app will ask you — it never guesses.
+    </div>
+    <div id="preview">
+      <h3 id="preview-title">Did I hear this right?</h3>
+      <p id="preview-text"></p>
+      <div class="row">
+        <button class="btn" id="save-btn">✅ Save it</button>
+        <button class="btn ghost" id="cancel-btn">Cancel</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SALES -->
+  <section id="view-sales" class="view"><h2>Today's sales &amp; entries</h2><div id="sales-list"></div></section>
+
+  <!-- CREDIT -->
+  <section id="view-credit" class="view">
+    <h2>Credit ledger — who owes how much</h2>
+    <p class="hint">Tap “Reminder” to hear and copy a polite payment reminder in the customer's language.</p>
+    <div id="credit-list"></div>
+    <p id="reminder-out" style="background:#fff;padding:10px;border-radius:8px"></p>
+  </section>
+
+  <!-- STOCK -->
+  <section id="view-stock" class="view"><h2>Stock</h2><div id="stock-list"></div></section>
+
+  <!-- SUMMARY -->
+  <section id="view-summary" class="view">
+    <h2>Day summary</h2>
+    <div id="summary-text" style="background:#fff;padding:14px;border-radius:12px"></div>
+    <div class="row"><button class="btn" id="speak-summary">🔊 Speak summary</button></div>
+  </section>
+</main>
+
+<script>
+let S = null, pending = null;
+const $ = id => document.getElementById(id);
+
+function speak(text){
+  try{
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = $('lang').value; u.rate = 0.98;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }catch(e){}
+}
+async function load(){
+  S = await (await fetch('/api/state')).json();
+  render();
+}
+function money(n){ return '₹' + (n||0); }
+function render(){
+  const s = S.summary;
+  $('t-sales').textContent = money(s.sales_total);
+  $('t-credit').textContent = money(s.credit_given);
+  $('t-pay').textContent = money(s.payments_received);
+  $('t-out').textContent = money(s.outstanding_total);
+  // sales / entries
+  $('sales-list').innerHTML = '<table><tr><th>Type</th><th>Details</th><th>Amount</th></tr>' +
+    S.entries.map(e=>`<tr><td>${e.type}</td><td>${e.customer?e.customer+': ':''}${e.items||e.item||''}</td><td>${e.amount?money(e.amount):(e.qty?e.qty+' added':'')}</td></tr>`).join('') + '</table>';
+  // credit
+  const rows = S.customers.filter(c=>c.outstanding>0);
+  $('credit-list').innerHTML = rows.length ? '<table><tr><th>Customer</th><th>Outstanding</th><th></th></tr>' +
+    rows.map(c=>`<tr><td>${c.name}</td><td>${money(c.outstanding)}</td><td><button class="btn" onclick="reminder('${c.name.replace(/'/g,"\\'")}')">Reminder</button></td></tr>`).join('') + '</table>'
+    : '<p>No outstanding credit. 🎉</p>';
+  // stock
+  $('stock-list').innerHTML = '<table><tr><th>Product</th><th>Qty</th></tr>' +
+    S.stock.map(p=>`<tr><td>${p.name}</td><td>${p.qty}</td></tr>`).join('') + '</table>';
+  // summary
+  $('summary-text').innerHTML =
+    `<p>Today: <b>${money(s.sales_total)}</b> cash sales, <b>${money(s.credit_given)}</b> credit given, ` +
+    `<b>${money(s.payments_received)}</b> payments received across <b>${s.entries_today}</b> entries.</p>` +
+    `<p>Still to collect: <b>${money(s.outstanding_total)}</b>.` +
+    (s.biggest_outstanding_customer ? ` Biggest outstanding: <b>${s.biggest_outstanding_customer}</b> — ${money(s.biggest_outstanding_amount)}.` : '') + `</p>`;
+}
+async function reminder(name){
+  const r = await (await fetch('/api/reminder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({customer:name})})).json();
+  $('reminder-out').textContent = r.message || r.error;
+  if(r.message){ speak(r.message); try{ await navigator.clipboard.writeText(r.message); }catch(e){} }
+}
+async function parseText(text){
+  if(!text || !text.trim()){ speak('I did not hear anything. Please speak again, or type in the text box.'); return; }
+  pending = await (await fetch('/api/parse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})})).json();
+  $('preview-text').textContent = pending.spoken_confirmation || pending.message || '';
+  $('preview-title').textContent = pending.needs_clarification ? 'One thing is missing' : 'Did I hear this right?';
+  $('save-btn').style.display = pending.needs_clarification ? 'none' : '';
+  $('preview').classList.add('show');
+  speak(pending.spoken_confirmation || pending.message || '');
+}
+$('parse-btn').onclick = ()=> parseText($('textin').value);
+$('textin').addEventListener('keydown', e=>{ if(e.key==='Enter') parseText($('textin').value); });
+$('cancel-btn').onclick = ()=>{ $('preview').classList.remove('show'); pending=null; speechSynthesis.cancel(); };
+$('save-btn').onclick = async ()=>{
+  if(!pending) return;
+  const r = await (await fetch('/api/entries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(pending)})).json();
+  if(r.state){ S = r.state; render(); speak('Saved.'); }
+  $('preview').classList.remove('show'); $('textin').value=''; pending=null;
+};
+$('speak-summary').onclick = ()=>{
+  const s=S.summary;
+  speak(`Today's summary. Cash sales ${s.sales_total} rupees. Credit given ${s.credit_given} rupees. Payments received ${s.payments_received} rupees. Still to collect ${s.outstanding_total} rupees.` + (s.biggest_outstanding_customer?` Biggest outstanding is ${s.biggest_outstanding_customer}, ${s.biggest_outstanding_amount} rupees.`:''));
+};
+// Voice input — Web Speech API, no external keys
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if(SR){
+  const rec = new SR(); rec.interimResults = false;
+  rec.onresult = e => { $('mic').classList.remove('listening'); parseText(e.results[0][0].transcript); };
+  rec.onerror = e => { $('mic').classList.remove('listening'); $('mic-status').textContent = 'Mic problem ('+e.error+'). You can type in the text box instead — same flow.'; };
+  rec.onend = ()=> $('mic').classList.remove('listening');
+  $('mic').onclick = ()=>{ rec.lang = $('lang').value; $('mic').classList.add('listening'); $('mic-status').textContent='Listening… speak now.'; try{ rec.start(); }catch(e){} };
+} else {
+  $('mic-status').textContent = 'This browser has no speech recognition. Please use Chrome, or type in the text box — same flow.';
+}
+// tabs
+document.querySelectorAll('nav button').forEach(b=> b.onclick = ()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active')); b.classList.add('active');
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('show'));
+  $('view-'+b.dataset.view).classList.add('show');
+});
+load();
+</script>
+</body>
+</html>
