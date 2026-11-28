@@ -3,4 +3,11 @@ services:
     build: .
     ports:
       - "8000:8000"
+    environment:
+      - DATABASE_URL=${DATABASE_URL:-}
+    volumes:
+      - sahayak-data:/app/data
     restart: unless-stopped
+
+volumes:
+  sahayak-data:

@@ -32,7 +32,7 @@ Say one sentence, and the day's accounts update:
 
 ## How to run
 
-No secret keys, no `.env`, no accounts. You only need Docker:
+No secret keys, no accounts. You only need Docker:
 
 ```bash
 docker compose up
@@ -46,6 +46,33 @@ Without Docker (any machine with Python 3):
 python3 app.py
 # open http://localhost:8000
 ```
+
+### Where your data is stored
+
+The app picks its storage automatically at startup (watch for the
+`Storage: ...` line in the log):
+
+**(a) Default — SQLite (no setup).** With no environment variables set, data
+is stored locally in a SQLite file (`data/sahayak.db`; in Docker, that lives
+in the `sahayak-data` volume). Customers, stock and entries **persist across
+restarts** — restarting the app no longer wipes the shop's accounts. The
+sample shop (12 customers, 20 products, a few entries) is seeded only on the
+very first run, when the database is empty.
+
+**(b) Postgres — Supabase or any Postgres.** Set `DATABASE_URL` to a Postgres
+connection string and the app uses that database instead (same tables, same
+behaviour, data persists in Postgres):
+
+```bash
+DATABASE_URL=postgresql://user:password@host:5432/dbname docker compose up
+```
+
+For Supabase, use the **pooler** connection string (Dashboard → Settings →
+Database → Connection string). See `.env.example`. Inside Docker the
+`psycopg` driver is installed automatically from `requirements.txt`; outside
+Docker, run `pip install -r requirements.txt` first if you set `DATABASE_URL`
+(the SQLite mode needs no installs at all). `SUPABASE_DB_URL` and
+`POSTGRES_URL` are also accepted if `DATABASE_URL` is not set.
 
 ## How to test the voice flow
 
@@ -68,26 +95,28 @@ curl http://localhost:8000/api/summary
 
 Deliberately small and dependable — a working prototype, not a mockup:
 
-- **Backend:** `app.py` — Python 3 standard library only (`http.server`). Zero third-party dependencies, zero API keys, so `docker compose up` just works.
+- **Backend:** `app.py` — Python 3 (`http.server`). Zero API keys, so `docker compose up` just works.
 - **Frontend:** one page (`static/index.html`) served by the same service on port 8000.
 - **Voice:** the browser's Web Speech API — `webkitSpeechRecognition` for listening (language selectable) and `speechSynthesis` for spoken confirmations, reminders and the day summary. No external AI service.
 - **Parser:** rule-based sentence parser in the backend (`/api/parse`) covering credit, cash sale, payment and stock patterns, with clarification instead of guessing.
-- **Data:** in-memory store seeded on startup (12 customers, 20 products, sample entries for today). Restarting resets the demo data — intentional for a clean judge run.
-- **Docker:** one service in `docker-compose.yml`, `python:3.12-slim` image, port 8000.
+- **Data:** one storage layer with two backends — Postgres (Supabase or any Postgres) when `DATABASE_URL` is set, otherwise a local SQLite file (`data/sahayak.db`). Tables: `customers`, `stock`, `entries`. Data **persists across restarts** on both backends; the sample shop (12 customers, 20 products, sample entries) is seeded only when the database is empty.
+- **Docker:** one service in `docker-compose.yml`, `python:3.12-slim` image, port 8000, SQLite data kept in a named volume.
 
 ## What we learned / limitations
 
 - **Confirm-before-save is the product.** Speech recognition in a noisy shop, with mixed languages and accents, *will* make mistakes. A spoken read-back plus one tap turned errors from silent data loss into a two-second check.
 - **Asking beats guessing.** A missing amount is common in natural speech. Clarifying questions keep the ledger trustworthy.
 - Voice recognition quality depends on the browser (Chrome is best) and an internet connection for the browser's speech service; the text fallback covers both cases, and the parser itself works fully offline.
-- Data is in-memory for the prototype; a production version would persist to SQLite/Postgres and add per-shop accounts.
+- Data now persists (SQLite by default, Postgres when `DATABASE_URL` is set); per-shop accounts and login are still a production next step.
 - Reminders are generated and copied/spoken; sending them over WhatsApp automatically is a next step, not part of this prototype.
 
 ## Dependencies
 
 - Docker (or Python 3.10+ to run without Docker)
 - Chrome (recommended) for microphone speech recognition
-- That is all. No API keys, no paid services, no secrets.
+- SQLite mode: nothing else — SQLite is part of Python's standard library.
+- Postgres mode only: the `psycopg` driver (in `requirements.txt`, installed automatically by the Docker build) and a Postgres database (e.g. a free Supabase project) to point `DATABASE_URL` at.
+- No API keys, no paid services, no secrets in the repo (`.env` is git-ignored; see `.env.example`).
 
 ---
 
